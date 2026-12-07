@@ -1,0 +1,301 @@
+'use client';
+
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { t, type TranslationKey } from '@/lib/i18n';
+import {
+  DEFAULT_BOOKMARKED_CROPS,
+  DEFAULT_DISTRICT,
+  DEFAULT_LANGUAGE,
+  DEFAULT_SAVED_EVENTS,
+  getInitialListings,
+  getInitialOrders,
+  INITIAL_SEASON_RECORDS,
+  readStorage,
+  STORAGE_KEYS,
+  writeStorage,
+} from '@/lib/storage';
+import type {
+  DistrictId,
+  LanguageCode,
+  MarketListing,
+  MarketOrder,
+  MoreSubView,
+  SeasonProfitRecord,
+  TabId,
+} from '@/lib/types';
+
+interface AppContextValue {
+  mounted: boolean;
+  language: LanguageCode;
+  setLanguage: (lang: LanguageCode) => void;
+  showLangModal: boolean;
+  setShowLangModal: (open: boolean) => void;
+  district: DistrictId;
+  setDistrict: (district: DistrictId) => void;
+  activeTab: TabId;
+  setActiveTab: (tab: TabId) => void;
+  moreSubView: MoreSubView;
+  setMoreSubView: (view: MoreSubView) => void;
+  selectedSchemeId: string | null;
+  setSelectedSchemeId: (id: string | null) => void;
+  bookmarkedCrops: string[];
+  toggleBookmarkCrop: (cropId: string) => void;
+  listings: MarketListing[];
+  addListing: (listing: Omit<MarketListing, 'id' | 'createdAt' | 'isOwnListing'>) => void;
+  removeListing: (listingId: string) => void;
+  orders: MarketOrder[];
+  placeOrder: (order: Omit<MarketOrder, 'id' | 'createdAt' | 'status' | 'totalAmount'>) => void;
+  confirmOrder: (orderId: string) => void;
+  savedEvents: string[];
+  toggleSavedEvent: (eventId: string) => void;
+  seasonProfits: SeasonProfitRecord[];
+  saveSeasonProfit: (record: SeasonProfitRecord) => void;
+  deleteSeasonProfit: (recordId: string) => void;
+  tr: (key: TranslationKey) => string;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [mounted, setMounted] = useState(false);
+  const [language, setLanguageState] = useState<LanguageCode>(DEFAULT_LANGUAGE);
+  const [showLangModal, setShowLangModal] = useState(false);
+  const [district, setDistrictState] = useState<DistrictId>(DEFAULT_DISTRICT);
+  const [activeTab, setActiveTabState] = useState<TabId>('home');
+  const [moreSubView, setMoreSubView] = useState<MoreSubView>('menu');
+  const [selectedSchemeId, setSelectedSchemeId] = useState<string | null>(null);
+
+  const [bookmarkedCrops, setBookmarkedCrops] = useState<string[]>(DEFAULT_BOOKMARKED_CROPS);
+  const [listings, setListings] = useState<MarketListing[]>(getInitialListings);
+  const [orders, setOrders] = useState<MarketOrder[]>(getInitialOrders);
+  const [savedEvents, setSavedEvents] = useState<string[]>(DEFAULT_SAVED_EVENTS);
+  const [seasonProfits, setSeasonProfits] = useState<SeasonProfitRecord[]>(INITIAL_SEASON_RECORDS);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const savedLang = readStorage<LanguageCode>(STORAGE_KEYS.language, DEFAULT_LANGUAGE);
+      const hasPickedLang = readStorage<boolean>(STORAGE_KEYS.languagePicked, false);
+      const savedDistrict = readStorage<DistrictId>(STORAGE_KEYS.district, DEFAULT_DISTRICT);
+      const savedCrops = readStorage<string[]>(STORAGE_KEYS.bookmarkedCrops, DEFAULT_BOOKMARKED_CROPS);
+      const savedListings = readStorage<MarketListing[]>(STORAGE_KEYS.listings, getInitialListings());
+      const savedOrders = readStorage<MarketOrder[]>(STORAGE_KEYS.orders, getInitialOrders());
+      const savedEventIds = readStorage<string[]>(STORAGE_KEYS.savedEvents, DEFAULT_SAVED_EVENTS);
+      const savedSeasons = readStorage<SeasonProfitRecord[]>(
+        STORAGE_KEYS.seasonProfits,
+        INITIAL_SEASON_RECORDS
+      );
+
+      setLanguageState(savedLang);
+      setDistrictState(savedDistrict);
+      setBookmarkedCrops(savedCrops);
+      setListings(savedListings);
+      setOrders(savedOrders);
+      setSavedEvents(savedEventIds);
+      setSeasonProfits(savedSeasons);
+      if (!hasPickedLang) {
+        setShowLangModal(true);
+      }
+      setMounted(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const setLanguage = useCallback((lang: LanguageCode) => {
+    setLanguageState(lang);
+    writeStorage(STORAGE_KEYS.language, lang);
+    writeStorage(STORAGE_KEYS.languagePicked, true);
+  }, []);
+
+  const setDistrict = useCallback((nextDistrict: DistrictId) => {
+    setDistrictState(nextDistrict);
+    writeStorage(STORAGE_KEYS.district, nextDistrict);
+  }, []);
+
+  const setActiveTab = useCallback((tab: TabId) => {
+    setActiveTabState(tab);
+    if (tab === 'more') {
+      setMoreSubView('menu');
+    }
+  }, []);
+
+  const toggleBookmarkCrop = useCallback((cropId: string) => {
+    setBookmarkedCrops((prev) => {
+      const next = prev.includes(cropId)
+        ? prev.filter((id) => id !== cropId)
+        : [cropId, ...prev];
+      writeStorage(STORAGE_KEYS.bookmarkedCrops, next);
+      return next;
+    });
+  }, []);
+
+  const addListing = useCallback(
+    (input: Omit<MarketListing, 'id' | 'createdAt' | 'isOwnListing'>) => {
+      const newListing: MarketListing = {
+        ...input,
+        id: `lst_${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        isOwnListing: true,
+      };
+      setListings((prev) => {
+        const next = [newListing, ...prev];
+        writeStorage(STORAGE_KEYS.listings, next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const removeListing = useCallback((listingId: string) => {
+    setListings((prev) => {
+      const next = prev.filter((item) => item.id !== listingId);
+      writeStorage(STORAGE_KEYS.listings, next);
+      return next;
+    });
+  }, []);
+
+  const placeOrder = useCallback(
+    (input: Omit<MarketOrder, 'id' | 'createdAt' | 'status' | 'totalAmount'>) => {
+      const newOrder: MarketOrder = {
+        ...input,
+        id: `ord_${Date.now()}`,
+        totalAmount: Math.round(input.quantityKg * input.pricePerKg),
+        status: 'requested',
+        createdAt: new Date().toISOString(),
+      };
+      setOrders((prev) => {
+        const next = [newOrder, ...prev];
+        writeStorage(STORAGE_KEYS.orders, next);
+        return next;
+      });
+      setListings((prev) => {
+        const next = prev.map((item) =>
+          item.id === input.listingId
+            ? { ...item, quantityKg: Math.max(0, item.quantityKg - input.quantityKg) }
+            : item
+        );
+        writeStorage(STORAGE_KEYS.listings, next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const confirmOrder = useCallback((orderId: string) => {
+    setOrders((prev) => {
+      const next = prev.map((order) =>
+        order.id === orderId ? { ...order, status: 'confirmed' as const } : order
+      );
+      writeStorage(STORAGE_KEYS.orders, next);
+      return next;
+    });
+  }, []);
+
+  const toggleSavedEvent = useCallback((eventId: string) => {
+    setSavedEvents((prev) => {
+      const next = prev.includes(eventId)
+        ? prev.filter((id) => id !== eventId)
+        : [...prev, eventId];
+      writeStorage(STORAGE_KEYS.savedEvents, next);
+      return next;
+    });
+  }, []);
+
+  const saveSeasonProfit = useCallback((record: SeasonProfitRecord) => {
+    setSeasonProfits((prev) => {
+      const exists = prev.some((r) => r.id === record.id);
+      const next = exists
+        ? prev.map((r) => (r.id === record.id ? record : r))
+        : [record, ...prev];
+      writeStorage(STORAGE_KEYS.seasonProfits, next);
+      return next;
+    });
+  }, []);
+
+  const deleteSeasonProfit = useCallback((recordId: string) => {
+    setSeasonProfits((prev) => {
+      const next = prev.filter((r) => r.id !== recordId);
+      writeStorage(STORAGE_KEYS.seasonProfits, next);
+      return next;
+    });
+  }, []);
+
+  const tr = useCallback(
+    (key: TranslationKey) => t(language, key),
+    [language]
+  );
+
+  const value = useMemo<AppContextValue>(
+    () => ({
+      mounted,
+      language,
+      setLanguage,
+      showLangModal,
+      setShowLangModal,
+      district,
+      setDistrict,
+      activeTab,
+      setActiveTab,
+      moreSubView,
+      setMoreSubView,
+      selectedSchemeId,
+      setSelectedSchemeId,
+      bookmarkedCrops,
+      toggleBookmarkCrop,
+      listings,
+      addListing,
+      removeListing,
+      orders,
+      placeOrder,
+      confirmOrder,
+      savedEvents,
+      toggleSavedEvent,
+      seasonProfits,
+      saveSeasonProfit,
+      deleteSeasonProfit,
+      tr,
+    }),
+    [
+      mounted,
+      language,
+      setLanguage,
+      showLangModal,
+      district,
+      setDistrict,
+      activeTab,
+      setActiveTab,
+      moreSubView,
+      selectedSchemeId,
+      bookmarkedCrops,
+      toggleBookmarkCrop,
+      listings,
+      addListing,
+      removeListing,
+      orders,
+      placeOrder,
+      confirmOrder,
+      savedEvents,
+      toggleSavedEvent,
+      seasonProfits,
+      saveSeasonProfit,
+      deleteSeasonProfit,
+      tr,
+    ]
+  );
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+export function useApp(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) {
+    throw new Error('useApp must be used inside AppProvider');
+  }
+  return ctx;
+}
