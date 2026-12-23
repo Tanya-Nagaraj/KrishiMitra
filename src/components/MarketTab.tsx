@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import {
+  AlertCircle,
   Calendar,
   CheckCircle2,
   MapPin,
@@ -44,6 +45,7 @@ export function MarketTab() {
   const [selectedListing, setSelectedListing] = useState<MarketListing | null>(null);
   const [buyerName, setBuyerName] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
+  const [buyerPhoneError, setBuyerPhoneError] = useState('');
   const [orderQty, setOrderQty] = useState('25');
   const [pickupNote, setPickupNote] = useState('');
   const [orderBanner, setOrderBanner] = useState('');
@@ -95,7 +97,12 @@ export function MarketTab() {
     e.preventDefault();
     if (!selectedListing) return;
     const qty = Math.min(selectedListing.quantityKg, Math.max(1, Number(orderQty) || 1));
-    if (!buyerName.trim() || !buyerPhone.trim()) return;
+    if (!buyerName.trim()) return;
+    if (!/^\d{10}$/.test(buyerPhone)) {
+      setBuyerPhoneError('Please enter a valid 10-digit phone number.');
+      return;
+    }
+    setBuyerPhoneError('');
 
     placeOrder({
       listingId: selectedListing.id,
@@ -105,7 +112,7 @@ export function MarketTab() {
       quantityKg: qty,
       pricePerKg: selectedListing.pricePerKg,
       buyerName: buyerName.trim(),
-      buyerPhone: buyerPhone.trim(),
+      buyerPhone,
       pickupNote: pickupNote.trim() || 'Direct farm pickup',
     });
 
@@ -113,6 +120,7 @@ export function MarketTab() {
     setSelectedListing(null);
     setBuyerName('');
     setBuyerPhone('');
+    setBuyerPhoneError('');
     setPickupNote('');
     setTimeout(() => setOrderBanner(''), 3500);
   }
@@ -478,6 +486,7 @@ export function MarketTab() {
         >
           <form
             onSubmit={handleOrderSubmit}
+            noValidate
             className="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-gray-200 bg-white shadow-2xl overflow-hidden"
           >
             <div className="flex items-center justify-between bg-[#1B5E20] px-5 py-4 text-white">
@@ -492,7 +501,10 @@ export function MarketTab() {
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedListing(null)}
+                onClick={() => {
+                  setSelectedListing(null);
+                  setBuyerPhoneError('');
+                }}
                 className="rounded-lg p-1 text-emerald-100 hover:bg-white/15"
                 aria-label={tr('close_btn')}
               >
@@ -515,16 +527,49 @@ export function MarketTab() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">
-                  {tr('buyer_phone_label')}
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-xs font-bold text-gray-700">
+                    {tr('buyer_phone_label')}
+                  </label>
+                  <span
+                    className={`text-[11px] font-semibold ${
+                      buyerPhone.length === 10
+                        ? 'text-[#1B5E20]'
+                        : buyerPhone.length > 0
+                          ? 'text-amber-700'
+                          : 'text-gray-400'
+                    }`}
+                  >
+                    {buyerPhone.length}/10 digits
+                  </span>
+                </div>
                 <input
                   type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  pattern="[0-9]{10}"
                   required
+                  placeholder="10-digit mobile number"
                   value={buyerPhone}
-                  onChange={(e) => setBuyerPhone(e.target.value)}
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-[#1B5E20] focus:bg-white focus:outline-none"
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
+                    setBuyerPhone(digits);
+                    if (buyerPhoneError && /^\d{10}$/.test(digits)) {
+                      setBuyerPhoneError('');
+                    }
+                  }}
+                  className={`w-full rounded-xl border px-3 py-2 text-sm text-gray-900 focus:bg-white focus:outline-none ${
+                    buyerPhoneError
+                      ? 'border-red-400 bg-red-50/40 focus:border-red-500'
+                      : 'border-gray-200 bg-gray-50 focus:border-[#1B5E20]'
+                  }`}
                 />
+                {buyerPhoneError && (
+                  <p className="mt-1 flex items-center gap-1 text-xs font-medium text-red-700">
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                    <span>{buyerPhoneError}</span>
+                  </p>
+                )}
               </div>
 
               <div>

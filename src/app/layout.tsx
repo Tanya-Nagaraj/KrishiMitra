@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { GlobalProviders } from "@/components/GlobalProviders";
 
 export const metadata: Metadata = {
   title: "KrishiMitra 360 — Smart Farmer Platform",
@@ -22,7 +23,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full bg-[#F8F9FA] text-gray-900 font-sans">
-        {children}
+        <GlobalProviders>{children}</GlobalProviders>
       </body>
     </html>
   );

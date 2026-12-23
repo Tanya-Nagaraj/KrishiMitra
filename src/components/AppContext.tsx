@@ -22,15 +22,23 @@ import {
   STORAGE_KEYS,
   writeStorage,
 } from '@/lib/storage';
-import { DISTRICT_COORDS, WEATHER_BY_DISTRICT } from '@/lib/data/weather';
+import {
+  DISTRICT_COORDS,
+  fetchLiveWeather,
+  WEATHER_BY_DISTRICT,
+} from '@/lib/data/weather';
+import { DEFAULT_SOIL_BY_DISTRICT } from '@/lib/data/soil';
 import type {
   ActiveLocation,
+  CommunityDraft,
   DistrictId,
+  DistrictWeather,
   LanguageCode,
   MarketListing,
   MarketOrder,
   MoreSubView,
   SeasonProfitRecord,
+  SoilType,
   TabId,
 } from '@/lib/types';
 
@@ -63,6 +71,16 @@ interface AppContextValue {
   seasonProfits: SeasonProfitRecord[];
   saveSeasonProfit: (record: SeasonProfitRecord) => void;
   deleteSeasonProfit: (recordId: string) => void;
+  currentWeather: DistrictWeather;
+  soilType: SoilType;
+  setSoilType: (soil: SoilType) => void;
+  assistantOpen: boolean;
+  setAssistantOpen: (open: boolean) => void;
+  assistantPrefill: string;
+  setAssistantPrefill: (prompt: string) => void;
+  openAssistantWithPrompt: (prompt: string) => void;
+  communityDraft: CommunityDraft | null;
+  setCommunityDraft: (draft: CommunityDraft | null) => void;
   tr: (key: TranslationKey) => string;
 }
 
@@ -85,6 +103,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [orders, setOrders] = useState<MarketOrder[]>(getInitialOrders);
   const [savedEvents, setSavedEvents] = useState<string[]>(DEFAULT_SAVED_EVENTS);
   const [seasonProfits, setSeasonProfits] = useState<SeasonProfitRecord[]>(INITIAL_SEASON_RECORDS);
+  const [soilType, setSoilTypeState] = useState<SoilType>(
+    DEFAULT_SOIL_BY_DISTRICT[DEFAULT_DISTRICT]
+  );
+  const [liveWeatherState, setLiveWeatherState] = useState<{
+    key: string;
+    data: DistrictWeather;
+  } | null>(null);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantPrefill, setAssistantPrefill] = useState('');
+  const [communityDraft, setCommunityDraft] = useState<CommunityDraft | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -152,6 +180,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setOrders(savedOrders);
       setSavedEvents(savedEventIds);
       setSeasonProfits(savedSeasons);
+      const savedSoil = readStorage<SoilType | null>(STORAGE_KEYS.soilType, null);
+      if (savedSoil) {
+        setSoilTypeState(savedSoil);
+      }
       if (!hasPickedLang) {
         setShowLangModal(true);
       }
@@ -306,6 +338,66 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const locationKey = `${activeLocation.lat.toFixed(4)},${activeLocation.lon.toFixed(4)}:${activeLocation.name}`;
+  const fallbackWeather = WEATHER_BY_DISTRICT[activeLocation.districtId ?? district];
+
+  const currentWeather: DistrictWeather = useMemo(() => {
+    if (liveWeatherState?.key === locationKey) {
+      return liveWeatherState.data;
+    }
+    return {
+      ...fallbackWeather,
+      name: activeLocation.isGps ? activeLocation.name : fallbackWeather.name,
+      lat: activeLocation.lat,
+      lon: activeLocation.lon,
+      isLive: false,
+    };
+  }, [activeLocation, fallbackWeather, liveWeatherState, locationKey]);
+
+  useEffect(() => {
+    if (!mounted) return;
+    let active = true;
+    const targetName = activeLocation.isGps
+      ? activeLocation.name
+      : fallbackWeather.name;
+    const targetState = activeLocation.isGps ? 'India' : fallbackWeather.state;
+
+    fetchLiveWeather(activeLocation.lat, activeLocation.lon, {
+      districtId: activeLocation.districtId ?? district,
+      locationName: targetName,
+      state: targetState,
+    }).then((result) => {
+      if (active) {
+        setLiveWeatherState({ key: locationKey, data: result });
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [
+    mounted,
+    activeLocation.lat,
+    activeLocation.lon,
+    activeLocation.isGps,
+    activeLocation.name,
+    activeLocation.districtId,
+    district,
+    fallbackWeather.name,
+    fallbackWeather.state,
+    locationKey,
+  ]);
+
+  const setSoilType = useCallback((soil: SoilType) => {
+    setSoilTypeState(soil);
+    writeStorage(STORAGE_KEYS.soilType, soil);
+  }, []);
+
+  const openAssistantWithPrompt = useCallback((prompt: string) => {
+    setAssistantPrefill(prompt);
+    setAssistantOpen(true);
+  }, []);
+
   const tr = useCallback(
     (key: TranslationKey) => t(language, key),
     [language]
@@ -341,6 +433,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       seasonProfits,
       saveSeasonProfit,
       deleteSeasonProfit,
+      currentWeather,
+      soilType,
+      setSoilType,
+      assistantOpen,
+      setAssistantOpen,
+      assistantPrefill,
+      setAssistantPrefill,
+      openAssistantWithPrompt,
+      communityDraft,
+      setCommunityDraft,
       tr,
     }),
     [
@@ -369,6 +471,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       seasonProfits,
       saveSeasonProfit,
       deleteSeasonProfit,
+      currentWeather,
+      soilType,
+      setSoilType,
+      assistantOpen,
+      assistantPrefill,
+      openAssistantWithPrompt,
+      communityDraft,
       tr,
     ]
   );

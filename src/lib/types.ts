@@ -209,3 +209,64 @@ export interface SchemeGuideResponse {
   helpline: string;
   source: 'gemini' | 'localized';
 }
+
+export type SoilType =
+  | 'Red Loamy'
+  | 'Red Sandy'
+  | 'Black Cotton'
+  | 'Alluvial'
+  | 'Laterite'
+  | 'Clay';
+
+export interface CropDoctorResult {
+  cropName: string;
+  conditionName: string;
+  isHealthy: boolean;
+  confidence: string;
+  symptomsFound: string[];
+  fertilizerAdvice: string[];
+  organicTreatments: string[];
+  chemicalTreatments: string[];
+  weatherAndSoilNotes: string;
+  preventionTips: string[];
+  safetyNote: string;
+}
+
+export type CommunityPostCategory = 'Disease Help' | 'Schemes' | 'Market Tips';
+export type CommunityFilterCategory = 'All' | CommunityPostCategory;
+
+export interface CommunityComment {
+  id: string;
+  author: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface CommunityPost {
+  id: string;
+  author: string;
+  location: string;
+  category: CommunityPostCategory;
+  text: string;
+  imageDataUrl?: string;
+  imageUrl?: string;
+  imageAlt?: string;
+  likes: number;
+  likedByMe?: boolean;
+  isSample?: boolean;
+  createdAt: string;
+  comments: CommunityComment[];
+}
+
+export interface CommunityDraft {
+  category?: CommunityPostCategory;
+  text?: string;
+  imageDataUrl?: string;
+}
+
+export interface AssistantMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  createdAt: string;
+}

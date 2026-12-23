@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   ChevronLeft,
   ChevronRight,
@@ -44,6 +45,16 @@ export function NavigationShell({ children }: { children: React.ReactNode }) {
     tr,
   } = useApp();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const pathname = usePathname();
+  const router = useRouter();
+  const isHomeRoute = pathname === '/';
+
+  function handleNavClick(tabId: TabId) {
+    setActiveTab(tabId);
+    if (!isHomeRoute) {
+      router.push('/');
+    }
+  }
 
   const currentLang =
     LANGUAGES.find((l) => l.code === language)?.nativeName ?? 'English';
@@ -89,12 +100,12 @@ export function NavigationShell({ children }: { children: React.ReactNode }) {
         <nav className="flex-1 p-3 space-y-1.5" aria-label="Main navigation">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const active = activeTab === item.id;
+            const active = isHomeRoute && activeTab === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => handleNavClick(item.id)}
                 className={`w-full flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold transition ${
                   active
                     ? 'bg-[#1B5E20] text-white shadow-xs'
@@ -204,12 +215,12 @@ export function NavigationShell({ children }: { children: React.ReactNode }) {
         <div className="grid grid-cols-5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const active = activeTab === item.id;
+            const active = isHomeRoute && activeTab === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => handleNavClick(item.id)}
                 className={`flex flex-col items-center justify-center py-2.5 px-1 text-[11px] font-semibold transition ${
                   active ? 'text-[#1B5E20]' : 'text-gray-500 hover:text-gray-800'
                 }`}

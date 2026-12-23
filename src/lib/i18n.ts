@@ -193,6 +193,42 @@ export const TRANSLATIONS = {
     cat_Transport: 'Transport',
     cat_Misc: 'Misc',
     no_items_found: 'No matching items found.',
+    back_to_home: 'Back to Home',
+    nav_crop_doctor: 'Crop Doctor',
+    nav_community: 'Community',
+    crop_doctor_title: 'AI Crop Disease Doctor',
+    crop_doctor_subtitle: 'Upload a leaf or fruit photo for instant Gemini-powered diagnosis',
+    crop_doctor_card_title: 'AI Crop Disease Doctor',
+    crop_doctor_card_desc: 'Scan crop, leaf, or fruit photos with soil & live weather context',
+    crop_doctor_upload_label: 'Crop, Fruit, or Leaf Photo',
+    crop_doctor_upload_hint: 'Take a clear close-up photo in good daylight',
+    crop_doctor_capture_btn: 'Capture Photo',
+    crop_doctor_choose_btn: 'Upload Image',
+    crop_doctor_soil_label: 'Soil Type',
+    crop_doctor_regional_default: 'Regional default — adjust if needed',
+    crop_doctor_crop_label: 'Crop Name',
+    crop_doctor_analyze_btn: 'Analyze Crop Health',
+    crop_doctor_analyzing: 'Analyzing image with Gemini AI...',
+    crop_doctor_ask_ai: 'Ask AI Assistant About This',
+    crop_doctor_share_community: 'Share to Community',
+    community_title: 'Farmer Community Feed',
+    community_subtitle: 'Discuss crop issues, schemes, and market prices with local farmers',
+    community_card_title: 'Farmer Community',
+    community_card_desc: 'Share crop photos, discuss diseases, schemes, and mandi tips',
+    community_create_post: 'Create Post',
+    community_sample_badge: 'Sample Thread',
+    assistant_title: 'KrishiMitra AI Assistant',
+    assistant_button: 'Ask AI',
+    assistant_welcome_title: 'How can I help on your farm today?',
+    assistant_welcome_desc: 'Ask about spraying timing, crop diseases, soil nutrition, or government schemes tailored to your location and live weather.',
+    assistant_quick_prompts: 'Quick Starter Questions',
+    assistant_chip_spray: 'Is today good for spraying?',
+    assistant_chip_soil: 'Soil & fertilizer tip',
+    assistant_chip_scheme: 'Karnataka scheme help',
+    assistant_thinking: 'Thinking...',
+    assistant_placeholder: 'Ask a farming question...',
+    assistant_send: 'Send message',
+    assistant_clear: 'Clear chat',
   },
   kn: {
     app_name: 'ಕೃಷಿಮಿತ್ರ 360',
@@ -1765,7 +1801,8 @@ export const TRANSLATIONS = {
 export type TranslationKey = keyof (typeof TRANSLATIONS)['en'];
 
 export function t(lang: LanguageCode, key: TranslationKey): string {
-  return TRANSLATIONS[lang]?.[key] ?? TRANSLATIONS.en[key] ?? key;
+  const dict = TRANSLATIONS[lang] as Partial<Record<TranslationKey, string>>;
+  return dict?.[key] ?? TRANSLATIONS.en[key] ?? key;
 }
 
 export function getLanguageName(lang: LanguageCode): string {

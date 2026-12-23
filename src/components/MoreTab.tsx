@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   ArrowLeft,
   Bell,
@@ -11,6 +12,7 @@ import {
   MapPin,
   Plus,
   Save,
+  Stethoscope,
   Trash2,
   Users,
 } from 'lucide-react';
@@ -564,6 +566,52 @@ export function MoreTab() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <Link
+          href="/crop-doctor"
+          className="flex items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-white p-5 text-left shadow-xs hover:border-[#1B5E20] transition"
+        >
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#E8F5E9] text-[#1B5E20]">
+              <Stethoscope className="h-6 w-6" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-gray-900">
+                {tr('crop_doctor_card_title')}
+              </h3>
+              <p className="mt-1 text-sm text-gray-600">
+                {tr('crop_doctor_card_desc')}
+              </p>
+              <span className="mt-2 inline-block rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-[#1B5E20]">
+                {tr('nav_crop_doctor')}
+              </span>
+            </div>
+          </div>
+          <ChevronRight className="h-5 w-5 text-gray-400 shrink-0" />
+        </Link>
+
+        <Link
+          href="/community"
+          className="flex items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-white p-5 text-left shadow-xs hover:border-[#1B5E20] transition"
+        >
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
+              <Users className="h-6 w-6" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-gray-900">
+                {tr('community_card_title')}
+              </h3>
+              <p className="mt-1 text-sm text-gray-600">
+                {tr('community_card_desc')}
+              </p>
+              <span className="mt-2 inline-block rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800">
+                {tr('nav_community')}
+              </span>
+            </div>
+          </div>
+          <ChevronRight className="h-5 w-5 text-gray-400 shrink-0" />
+        </Link>
+
         <button
           type="button"
           onClick={() => setMoreSubView('events')}

@@ -18,6 +18,8 @@ export const STORAGE_KEYS = {
   orders: 'km360_market_orders',
   savedEvents: 'km360_saved_events',
   seasonProfits: 'km360_season_profits',
+  communityPosts: 'km360_community_posts',
+  soilType: 'km360_soil_type',
 } as const;
 
 export function readStorage<T>(key: string, fallback: T): T {

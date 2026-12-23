@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   Calculator,
   CalendarDays,
@@ -19,10 +20,12 @@ import {
   ShieldAlert,
   Sparkles,
   Sprout,
+  Stethoscope,
   Store,
   Sun,
   TrendingUp,
   Umbrella,
+  Users,
   WifiOff,
   Wind,
   X,
@@ -610,6 +613,26 @@ export function HomeTab() {
           {tr('quick_actions_title')}
         </h3>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <Link
+            href="/crop-doctor"
+            className="flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-[#E8F5E9]/60 p-3.5 text-left hover:border-[#1B5E20] transition shadow-xs"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1B5E20] text-white">
+              <Stethoscope className="h-5 w-5" />
+            </span>
+            <span className="text-sm font-bold text-[#1B5E20]">{tr('nav_crop_doctor')}</span>
+          </Link>
+
+          <Link
+            href="/community"
+            className="flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-amber-50/70 p-3.5 text-left hover:border-[#1B5E20] transition shadow-xs"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white">
+              <Users className="h-5 w-5" />
+            </span>
+            <span className="text-sm font-bold text-gray-900">{tr('nav_community')}</span>
+          </Link>
+
           <button
             type="button"
             onClick={() => setActiveTab('mandi')}
