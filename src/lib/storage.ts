@@ -1,4 +1,5 @@
 import type {
+  ActiveLocation,
   DistrictId,
   LanguageCode,
   MarketListing,
@@ -11,6 +12,7 @@ export const STORAGE_KEYS = {
   language: 'km360_language',
   languagePicked: 'km360_language_picked',
   district: 'km360_district',
+  activeLocation: 'km360_active_location',
   bookmarkedCrops: 'km360_bookmarked_crops',
   listings: 'km360_market_listings',
   orders: 'km360_market_orders',
@@ -40,6 +42,13 @@ export function writeStorage<T>(key: string, value: T): void {
 
 export const DEFAULT_LANGUAGE: LanguageCode = 'en';
 export const DEFAULT_DISTRICT: DistrictId = 'mysuru';
+export const DEFAULT_ACTIVE_LOCATION: ActiveLocation = {
+  name: 'Mysuru',
+  lat: 12.2958,
+  lon: 76.6394,
+  isGps: false,
+  districtId: 'mysuru',
+};
 export const DEFAULT_BOOKMARKED_CROPS: string[] = ['tomato', 'ragi'];
 export const DEFAULT_SAVED_EVENTS: string[] = ['evt_mysuru_krishi_mela'];
 

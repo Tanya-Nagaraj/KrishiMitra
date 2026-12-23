@@ -3,17 +3,36 @@ import { GoogleGenAI } from '@google/genai';
 import { WEATHER_BY_DISTRICT } from '@/lib/data/weather';
 import { getLanguageName } from '@/lib/i18n';
 import { buildLocalizedAdvisoryFallback } from '@/lib/ai-fallbacks';
-import type { AdvisoryResponse, DistrictId, LanguageCode } from '@/lib/types';
+import type {
+  AdvisoryResponse,
+  DailyForecast,
+  DistrictId,
+  DistrictWeather,
+  LanguageCode,
+  WeatherCondition,
+} from '@/lib/types';
+
+interface AdvisoryRequestBody {
+  districtId?: DistrictId;
+  language?: LanguageCode;
+  locationName?: string;
+  state?: string;
+  tempC?: number;
+  humidity?: number;
+  windKmh?: number;
+  rainProb?: number;
+  condition?: WeatherCondition;
+  soilMoistureLabel?: string;
+  daily?: DailyForecast[];
+}
 
 export async function POST(request: Request) {
   let districtId: DistrictId = 'mysuru';
   let language: LanguageCode = 'en';
+  let body: AdvisoryRequestBody = {};
 
   try {
-    const body = (await request.json()) as {
-      districtId?: DistrictId;
-      language?: LanguageCode;
-    };
+    body = (await request.json()) as AdvisoryRequestBody;
     if (body.districtId && WEATHER_BY_DISTRICT[body.districtId]) {
       districtId = body.districtId;
     }
@@ -24,7 +43,20 @@ export async function POST(request: Request) {
     // Use defaults if request body is malformed
   }
 
-  const weather = WEATHER_BY_DISTRICT[districtId];
+  const baseWeather = WEATHER_BY_DISTRICT[districtId];
+  const weather: DistrictWeather = {
+    ...baseWeather,
+    name: body.locationName?.trim() || baseWeather.name,
+    state: body.state?.trim() || baseWeather.state,
+    tempC: typeof body.tempC === 'number' ? body.tempC : baseWeather.tempC,
+    humidity: typeof body.humidity === 'number' ? body.humidity : baseWeather.humidity,
+    windKmh: typeof body.windKmh === 'number' ? body.windKmh : baseWeather.windKmh,
+    rainProb: typeof body.rainProb === 'number' ? body.rainProb : baseWeather.rainProb,
+    condition: body.condition ?? baseWeather.condition,
+    soilMoistureLabel: body.soilMoistureLabel || baseWeather.soilMoistureLabel,
+    daily: Array.isArray(body.daily) && body.daily.length > 0 ? body.daily : baseWeather.daily,
+  };
+
   const fallback = buildLocalizedAdvisoryFallback(weather, language);
   const apiKey = process.env.GEMINI_API_KEY?.trim();
 

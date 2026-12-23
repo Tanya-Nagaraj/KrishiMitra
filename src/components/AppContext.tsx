@@ -10,6 +10,7 @@ import React, {
 } from 'react';
 import { t, type TranslationKey } from '@/lib/i18n';
 import {
+  DEFAULT_ACTIVE_LOCATION,
   DEFAULT_BOOKMARKED_CROPS,
   DEFAULT_DISTRICT,
   DEFAULT_LANGUAGE,
@@ -21,7 +22,9 @@ import {
   STORAGE_KEYS,
   writeStorage,
 } from '@/lib/storage';
+import { DISTRICT_COORDS, WEATHER_BY_DISTRICT } from '@/lib/data/weather';
 import type {
+  ActiveLocation,
   DistrictId,
   LanguageCode,
   MarketListing,
@@ -39,6 +42,8 @@ interface AppContextValue {
   setShowLangModal: (open: boolean) => void;
   district: DistrictId;
   setDistrict: (district: DistrictId) => void;
+  activeLocation: ActiveLocation;
+  setActiveLocation: (location: ActiveLocation) => void;
   activeTab: TabId;
   setActiveTab: (tab: TabId) => void;
   moreSubView: MoreSubView;
@@ -68,6 +73,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguageState] = useState<LanguageCode>(DEFAULT_LANGUAGE);
   const [showLangModal, setShowLangModal] = useState(false);
   const [district, setDistrictState] = useState<DistrictId>(DEFAULT_DISTRICT);
+  const [activeLocation, setActiveLocationState] = useState<ActiveLocation>(
+    DEFAULT_ACTIVE_LOCATION
+  );
   const [activeTab, setActiveTabState] = useState<TabId>('home');
   const [moreSubView, setMoreSubView] = useState<MoreSubView>('menu');
   const [selectedSchemeId, setSelectedSchemeId] = useState<string | null>(null);
@@ -83,6 +91,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const savedLang = readStorage<LanguageCode>(STORAGE_KEYS.language, DEFAULT_LANGUAGE);
       const hasPickedLang = readStorage<boolean>(STORAGE_KEYS.languagePicked, false);
       const savedDistrict = readStorage<DistrictId>(STORAGE_KEYS.district, DEFAULT_DISTRICT);
+      const savedLocation = readStorage<ActiveLocation | null>(
+        STORAGE_KEYS.activeLocation,
+        null
+      );
       const savedCrops = readStorage<string[]>(STORAGE_KEYS.bookmarkedCrops, DEFAULT_BOOKMARKED_CROPS);
       const savedListings = readStorage<MarketListing[]>(STORAGE_KEYS.listings, getInitialListings());
       const savedOrders = readStorage<MarketOrder[]>(STORAGE_KEYS.orders, getInitialOrders());
@@ -93,7 +105,48 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       );
 
       setLanguageState(savedLang);
-      setDistrictState(savedDistrict);
+      const validDistrict: DistrictId =
+        savedDistrict && WEATHER_BY_DISTRICT[savedDistrict]
+          ? savedDistrict
+          : DEFAULT_DISTRICT;
+
+      if (savedLocation && savedLocation.isGps) {
+        const hasAccurateGps =
+          typeof savedLocation.accuracy === 'number' &&
+          Number.isFinite(savedLocation.accuracy) &&
+          savedLocation.accuracy <= 5000;
+
+        if (hasAccurateGps) {
+          setDistrictState(validDistrict);
+          setActiveLocationState(savedLocation);
+        } else {
+          setDistrictState(DEFAULT_DISTRICT);
+          setActiveLocationState(DEFAULT_ACTIVE_LOCATION);
+          writeStorage(STORAGE_KEYS.district, DEFAULT_DISTRICT);
+          writeStorage(STORAGE_KEYS.activeLocation, DEFAULT_ACTIVE_LOCATION);
+        }
+      } else if (savedLocation && !savedLocation.isGps) {
+        const locDistrict =
+          savedLocation.districtId && WEATHER_BY_DISTRICT[savedLocation.districtId]
+            ? savedLocation.districtId
+            : validDistrict;
+        setDistrictState(locDistrict);
+        setActiveLocationState({
+          ...savedLocation,
+          districtId: locDistrict,
+        });
+      } else {
+        setDistrictState(validDistrict);
+        const coords = DISTRICT_COORDS[validDistrict];
+        const fallbackWeather = WEATHER_BY_DISTRICT[validDistrict];
+        setActiveLocationState({
+          name: fallbackWeather.name,
+          lat: coords.lat,
+          lon: coords.lon,
+          isGps: false,
+          districtId: validDistrict,
+        });
+      }
       setBookmarkedCrops(savedCrops);
       setListings(savedListings);
       setOrders(savedOrders);
@@ -116,6 +169,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const setDistrict = useCallback((nextDistrict: DistrictId) => {
     setDistrictState(nextDistrict);
     writeStorage(STORAGE_KEYS.district, nextDistrict);
+    const coords = DISTRICT_COORDS[nextDistrict];
+    const nextLocation: ActiveLocation = {
+      name: WEATHER_BY_DISTRICT[nextDistrict].name,
+      lat: coords.lat,
+      lon: coords.lon,
+      isGps: false,
+      districtId: nextDistrict,
+    };
+    setActiveLocationState(nextLocation);
+    writeStorage(STORAGE_KEYS.activeLocation, nextLocation);
+  }, []);
+
+  const setActiveLocation = useCallback((location: ActiveLocation) => {
+    if (
+      location.isGps &&
+      (typeof location.accuracy !== 'number' ||
+        !Number.isFinite(location.accuracy) ||
+        location.accuracy > 5000)
+    ) {
+      return;
+    }
+    setActiveLocationState(location);
+    writeStorage(STORAGE_KEYS.activeLocation, location);
+    if (location.districtId) {
+      setDistrictState(location.districtId);
+      writeStorage(STORAGE_KEYS.district, location.districtId);
+    }
   }, []);
 
   const setActiveTab = useCallback((tab: TabId) => {
@@ -240,6 +320,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setShowLangModal,
       district,
       setDistrict,
+      activeLocation,
+      setActiveLocation,
       activeTab,
       setActiveTab,
       moreSubView,
@@ -268,6 +350,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       showLangModal,
       district,
       setDistrict,
+      activeLocation,
+      setActiveLocation,
       activeTab,
       setActiveTab,
       moreSubView,

@@ -25,8 +25,20 @@ export type WeatherCondition =
   | 'sunny'
   | 'partly_cloudy'
   | 'cloudy'
+  | 'fog'
   | 'light_rain'
+  | 'heavy_rain'
+  | 'thunderstorm'
   | 'breezy';
+
+export interface ActiveLocation {
+  name: string;
+  lat: number;
+  lon: number;
+  isGps: boolean;
+  accuracy?: number;
+  districtId?: DistrictId;
+}
 
 export interface HourlyForecast {
   time: string;
@@ -48,6 +60,12 @@ export interface DistrictWeather {
   id: DistrictId;
   name: string;
   state: string;
+  lat?: number;
+  lon?: number;
+  isLive?: boolean;
+  isDay?: boolean;
+  cloudCover?: number;
+  windGustsKmh?: number;
   tempC: number;
   feelsLikeC: number;
   condition: WeatherCondition;
