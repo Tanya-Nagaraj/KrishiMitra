@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Calendar,
@@ -8,6 +8,7 @@ import {
   MapPin,
   Package,
   Plus,
+  Search,
   ShoppingBag,
   Sprout,
   Trash2,
@@ -15,9 +16,18 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '@/components/AppContext';
+import { useAuth } from '@/components/AuthProvider';
 import type { MarketListing } from '@/lib/types';
 
-export function MarketTab() {
+interface MarketTabProps {
+  highlightListingId?: string;
+  initialSearchQuery?: string;
+}
+
+export function MarketTab({
+  highlightListingId,
+  initialSearchQuery,
+}: MarketTabProps = {}) {
   const {
     listings,
     addListing,
@@ -27,9 +37,57 @@ export function MarketTab() {
     confirmOrder,
     tr,
   } = useApp();
+  const { user } = useAuth();
+  const isConsumer = user?.role === 'consumer';
 
   const [mode, setMode] = useState<'buyer' | 'farmer'>('buyer');
   const [cropFilter, setCropFilter] = useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = useState<string>(
+    initialSearchQuery ?? ''
+  );
+  const [activeHighlightId, setActiveHighlightId] = useState<string | null>(
+    null
+  );
+  const cardRefs = useRef<Record<string, HTMLElement | null>>({});
+
+  // Effective mode: consumers are strictly locked to buyer mode
+  const effectiveMode: 'buyer' | 'farmer' = isConsumer ? 'buyer' : mode;
+
+  // Apply URL query param ?highlight=<id>
+  useEffect(() => {
+    if (!highlightListingId) return;
+    setMode('buyer');
+    setCropFilter('ALL');
+    setSearchQuery('');
+    setActiveHighlightId(highlightListingId);
+
+    const scrollTimer = window.setTimeout(() => {
+      const el = cardRefs.current[highlightListingId];
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 150);
+
+    const clearTimer = window.setTimeout(() => {
+      setActiveHighlightId((curr) =>
+        curr === highlightListingId ? null : curr
+      );
+    }, 4500);
+
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [highlightListingId]);
+
+  // Apply URL query param ?search=<cropName>
+  useEffect(() => {
+    if (typeof initialSearchQuery !== 'string') return;
+    if (highlightListingId) return;
+    setMode('buyer');
+    setCropFilter('ALL');
+    setSearchQuery(initialSearchQuery);
+  }, [initialSearchQuery, highlightListingId]);
 
   // Farmer Mode form state
   const [cropName, setCropName] = useState('Tomato');
@@ -56,12 +114,18 @@ export function MarketTab() {
   }, [listings]);
 
   const filteredBuyerListings = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return listings.filter((item) => {
       if (item.quantityKg <= 0) return false;
       if (cropFilter !== 'ALL' && item.cropName !== cropFilter) return false;
+      if (q) {
+        const haystack =
+          `${item.cropName} ${item.variety} ${item.village} ${item.district} ${item.farmerName} ${item.qualityGrade}`.toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
       return true;
     });
-  }, [cropFilter, listings]);
+  }, [cropFilter, listings, searchQuery]);
 
   const ownListings = useMemo(
     () => listings.filter((l) => l.isOwnListing),
@@ -132,34 +196,36 @@ export function MarketTab() {
         <p className="text-sm text-gray-600">{tr('market_subtitle')}</p>
       </div>
 
-      {/* Mode Switcher */}
-      <div className="grid grid-cols-2 rounded-2xl border border-gray-200 bg-white p-1.5 shadow-xs">
-        <button
-          type="button"
-          onClick={() => setMode('buyer')}
-          className={`flex items-center justify-center gap-2 rounded-xl py-2.5 px-3 text-xs sm:text-sm font-bold transition ${
-            mode === 'buyer'
-              ? 'bg-[#1B5E20] text-white shadow-xs'
-              : 'text-gray-700 hover:bg-gray-50'
-          }`}
-        >
-          <ShoppingBag className="h-4 w-4 shrink-0" />
-          <span className="truncate">{tr('mode_buyer')}</span>
-        </button>
+      {/* Mode Switcher (Farmer accounts only) */}
+      {!isConsumer && (
+        <div className="grid grid-cols-2 rounded-2xl border border-gray-200 bg-white p-1.5 shadow-xs">
+          <button
+            type="button"
+            onClick={() => setMode('buyer')}
+            className={`flex items-center justify-center gap-2 rounded-xl py-2.5 px-3 text-xs sm:text-sm font-bold transition ${
+              mode === 'buyer'
+                ? 'bg-[#1B5E20] text-white shadow-xs'
+                : 'text-gray-700 hover:bg-gray-50'
+            }`}
+          >
+            <ShoppingBag className="h-4 w-4 shrink-0" />
+            <span className="truncate">{tr('mode_buyer')}</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setMode('farmer')}
-          className={`flex items-center justify-center gap-2 rounded-xl py-2.5 px-3 text-xs sm:text-sm font-bold transition ${
-            mode === 'farmer'
-              ? 'bg-[#1B5E20] text-white shadow-xs'
-              : 'text-gray-700 hover:bg-gray-50'
-          }`}
-        >
-          <Sprout className="h-4 w-4 shrink-0" />
-          <span className="truncate">{tr('mode_farmer')}</span>
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => setMode('farmer')}
+            className={`flex items-center justify-center gap-2 rounded-xl py-2.5 px-3 text-xs sm:text-sm font-bold transition ${
+              mode === 'farmer'
+                ? 'bg-[#1B5E20] text-white shadow-xs'
+                : 'text-gray-700 hover:bg-gray-50'
+            }`}
+          >
+            <Sprout className="h-4 w-4 shrink-0" />
+            <span className="truncate">{tr('mode_farmer')}</span>
+          </button>
+        </div>
+      )}
 
       {orderBanner && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-[#E8F5E9] px-4 py-3 text-sm font-bold text-[#1B5E20]">
@@ -170,8 +236,31 @@ export function MarketTab() {
         </div>
       )}
 
-      {mode === 'buyer' ? (
+      {effectiveMode === 'buyer' ? (
         <div className="space-y-4">
+          {/* Search Bar */}
+          <div className="relative">
+            <Search className="h-4 w-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search crops, varieties, villages, or farmers..."
+              aria-label="Search produce listings"
+              className="w-full rounded-xl border border-gray-200 bg-white pl-10 pr-9 py-2.5 text-sm text-gray-900 shadow-xs focus:border-[#1B5E20] focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
           {/* Crop Filter Pills */}
           <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
             {availableCropFilters.map((crop) => {
@@ -199,10 +288,19 @@ export function MarketTab() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {filteredBuyerListings.map((item) => (
+              {filteredBuyerListings.map((item) => {
+                const isHighlighted = activeHighlightId === item.id;
+                return (
                 <article
                   key={item.id}
-                  className="rounded-2xl border border-gray-200 bg-white p-4 shadow-xs flex flex-col justify-between"
+                  ref={(el) => {
+                    cardRefs.current[item.id] = el;
+                  }}
+                  className={`rounded-2xl border p-4 shadow-xs flex flex-col justify-between transition-all duration-300 ${
+                    isHighlighted
+                      ? 'border-[#1B5E20] bg-[#E8F5E9]/40 ring-4 ring-[#1B5E20]/30'
+                      : 'border-gray-200 bg-white'
+                  }`}
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
@@ -258,13 +356,19 @@ export function MarketTab() {
                     onClick={() => {
                       setSelectedListing(item);
                       setOrderQty(String(Math.min(25, item.quantityKg)));
+                      if (user) {
+                        setBuyerName((prev) => prev || user.name);
+                        setBuyerPhone((prev) => prev || user.phone);
+                      }
+                      setBuyerPhoneError('');
                     }}
                     className="mt-3.5 w-full rounded-xl bg-[#1B5E20] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#144A18] transition"
                   >
                     {tr('buyer_place_order_btn')}
                   </button>
                 </article>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
